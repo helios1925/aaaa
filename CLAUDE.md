@@ -65,6 +65,17 @@
 - **认证**：JWT 置于 `Authorization: Bearer <token>`，在 `deps.py:get_current_user()` 验证
 - **分页**：`PageParams` → `PageResult<T>` (items、total、page、page_size)
 
+## 产物审核、提交与推送流程
+
+触发命令：`rongchuang-review-commit-push`。用户输入该命令时，对本次任务生成的全部产物（文档、代码、配置、脚本等）按以下三步顺序执行：
+
+1. **审核（双审查体并行）**：用 Agent 工具**并行**启动两个相互独立的子智能体，各自给出问题清单与结论（通过 / 不通过）：
+   - **AI-Review-Agent**：由 AI 独立、全面地审查产物（正确性、完整性、与需求和项目规范的一致性）。
+   - **My-Review-Agent**：站在需求方（用户本人）的立场审查产物是否符合用户提出的要求、范围与预期。
+   - 汇总两份结果：任一方提出阻塞问题，先修复产物并重新并行送审，直到两个审查体均通过；审查不通过不得提交。不得跳过、合并或伪造任何一个审查体；无法启动子智能体时如实告知用户。
+2. **本地提交**：审查通过后，将本次任务的产物提交到本地 git 仓库（只提交本次任务产物，不夹带工作区无关改动）。**commit 消息由用户指定**：用户在同一条指令中给出则直接使用；未给出则先询问用户，不得自行拟定。
+3. **推送远程**：本地提交成功后，必须把当前分支 push 到 GitHub 远程 `github`（`https://github.com/helios1925/aaaa.git`）。push 失败须如实报告，不得声称已推送。
+
 ## Claude Code 配置
 
 - 配置模板：`settings.example.json`，本地生效需 `cp settings.example.json settings.json`
