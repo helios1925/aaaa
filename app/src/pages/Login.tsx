@@ -6,10 +6,12 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Bot, User, Lock, RefreshCw } from 'lucide-react'
 import { authService } from '@/services/auth'
+import { useAuth } from '@/auth/authContextValue'
 import { USE_MOCK } from '@/services/config'
 
 export default function Login() {
   const navigate = useNavigate()
+  const { login } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [captchaInput, setCaptchaInput] = useState('')
@@ -78,7 +80,7 @@ export default function Login() {
 
     setLoading(true)
     try {
-      await authService.login({
+      await login({
         username,
         password,
         captcha_key: captchaKey,

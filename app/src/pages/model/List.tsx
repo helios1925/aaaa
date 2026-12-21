@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Settings, Trash2, MessageSquare } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/button'
+import Can from '@/components/Can';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -73,9 +74,11 @@ export default function ModelList() {
           <Button variant="outline" onClick={() => navigate('/models/providers')}>
             <Settings className="mr-2 h-4 w-4" />供应商管理
           </Button>
-          <Button onClick={() => navigate('/models/create')}>
-            <Plus className="mr-2 h-4 w-4" />添加模型
-          </Button>
+          <Can code="model:create">
+            <Button onClick={() => navigate('/models/create')}>
+              <Plus className="mr-2 h-4 w-4" />添加模型
+            </Button>
+          </Can>
         </div>
       </div>
 
@@ -150,12 +153,16 @@ export default function ModelList() {
                       <Button variant="ghost" size="sm" onClick={() => navigate(`/models/${model.id}/test`)}>
                         <MessageSquare className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => navigate(`/models/${model.id}/edit`)}>
-                        <Settings className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => { setModelToDelete(model.id); setDeleteDialogOpen(true); }}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      <Can code="model:update">
+                        <Button variant="ghost" size="sm" onClick={() => navigate(`/models/${model.id}/edit`)}>
+                          <Settings className="h-4 w-4" />
+                        </Button>
+                      </Can>
+                      <Can code="model:delete">
+                        <Button variant="ghost" size="sm" onClick={() => { setModelToDelete(model.id); setDeleteDialogOpen(true); }}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </Can>
                     </div>
                   </TableCell>
                 </TableRow>

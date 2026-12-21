@@ -1,4 +1,5 @@
 import { API_BASE } from '../config'
+import { API_FORBIDDEN_EVENT } from './events'
 
 // Token 管理
 export const tokenStorage = {
@@ -26,6 +27,17 @@ class ApiClient {
       tokenStorage.remove()
       window.location.href = '/login'
       throw new Error('Unauthorized')
+    }
+    if (res.status === 403) {
+      let message = '无权限执行此操作'
+      try {
+        const json = await res.clone().json()
+        if (json?.message) message = String(json.message)
+      } catch {
+        // 响应体不是 JSON 时使用默认提示
+      }
+      window.dispatchEvent(new CustomEvent(API_FORBIDDEN_EVENT, { detail: { message } }))
+      throw new Error(message)
     }
     if (!res.ok) throw new Error(`API Error: ${res.status}`)
     const json = await res.json()

@@ -4,7 +4,8 @@ import { ArrowLeft, Play } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/button'
+import Can from '@/components/Can';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -72,7 +73,9 @@ export default function ToolDetail() {
             </div>
           </div>
         </div>
-        <Button variant="outline" onClick={() => navigate(`/tools/${id}/edit`)}>编辑</Button>
+        <Can code="tool:update">
+          <Button variant="outline" onClick={() => navigate(`/tools/${id}/edit`)}>编辑</Button>
+        </Can>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -151,10 +154,12 @@ export default function ToolDetail() {
                   placeholder='{"param1": "value1"}'
                 />
               </div>
-              <Button className="w-full" onClick={handleTest} disabled={testing}>
-                <Play className="h-4 w-4 mr-2" />
-                {testing ? '执行中...' : '执行测试'}
-              </Button>
+              <Can code="tool:test">
+                <Button className="w-full" onClick={handleTest} disabled={testing}>
+                  <Play className="h-4 w-4 mr-2" />
+                  {testing ? '执行中...' : '执行测试'}
+                </Button>
+              </Can>
             </CardContent>
           </Card>
 

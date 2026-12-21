@@ -1,5 +1,5 @@
 import { API_BASE } from '../config'
-import { tokenStorage } from './client'
+import { apiClient, tokenStorage } from './client'
 
 export interface LoginRequest {
   username: string
@@ -18,6 +18,22 @@ export interface CaptchaResponse {
   image: string // base64
 }
 
+export interface RoleBrief {
+  id: number
+  code: string
+  name: string
+}
+
+export interface CurrentUser {
+  id: number
+  username: string
+  email: string
+  is_active: boolean
+  is_superuser: boolean
+  roles: RoleBrief[]
+  permissions: string[]
+}
+
 const RAW_BASE = API_BASE
 
 async function rawPost<T>(path: string, body: unknown): Promise<T> {
@@ -34,8 +50,12 @@ async function rawPost<T>(path: string, body: unknown): Promise<T> {
 }
 
 async function rawGet<T>(path: string): Promise<T> {
+  const token = tokenStorage.get()
   const res = await fetch(`${RAW_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
   })
   const json = await res.json()
   if (!res.ok) throw new Error(json.message || '请求失败')
@@ -51,6 +71,12 @@ export const apiAuthService = {
     const result = await rawPost<TokenResponse>('/auth/login', data)
     tokenStorage.set(result.access_token)
     return result
+  },
+
+  /** 获取当前登录用户、角色与有效权限码（GET /api/v1/auth/me）。 */
+  async getMe(): Promise<CurrentUser> {
+    // 复用 apiClient：统一处理 401（清 token 跳登录）与 403（toast）及业务错误码
+    return apiClient.get<CurrentUser>('/auth/me')
   },
 
   logout() {

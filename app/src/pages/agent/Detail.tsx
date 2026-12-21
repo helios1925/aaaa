@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Edit, Play, Pause } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui/button'
+import Can from '@/components/Can';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -74,16 +75,20 @@ export default function AgentDetail() {
           <Badge variant={statusVariants[agent.status] ?? 'outline'}>
             {statusLabels[agent.status] ?? agent.status}
           </Badge>
-          <Button variant="outline" size="sm" onClick={() => navigate(`/agents/${id}/edit`)}>
-            <Edit className="h-4 w-4 mr-2" />编辑
-          </Button>
-          <Button variant="outline" size="sm" onClick={handleToggleStatus}>
-            {agent.status === 'active' ? (
-              <><Pause className="h-4 w-4 mr-2" />停止</>
-            ) : (
-              <><Play className="h-4 w-4 mr-2" />启动</>
-            )}
-          </Button>
+          <Can code="agent:update">
+            <Button variant="outline" size="sm" onClick={() => navigate(`/agents/${id}/edit`)}>
+              <Edit className="h-4 w-4 mr-2" />编辑
+            </Button>
+          </Can>
+          <Can code="agent:publish">
+            <Button variant="outline" size="sm" onClick={handleToggleStatus}>
+              {agent.status === 'active' ? (
+                <><Pause className="h-4 w-4 mr-2" />停止</>
+              ) : (
+                <><Play className="h-4 w-4 mr-2" />启动</>
+              )}
+            </Button>
+          </Can>
         </div>
       </div>
 

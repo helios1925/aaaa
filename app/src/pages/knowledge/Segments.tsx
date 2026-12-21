@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import Can from '@/components/Can';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -108,11 +109,15 @@ export default function KnowledgeSegments() {
                     <div className="flex gap-2">
                       {editingId === seg.id ? (
                         <>
-                          <Button size="sm" onClick={() => handleSave(seg)}>保存</Button>
+                          <Can code="knowledge:update">
+                            <Button size="sm" onClick={() => handleSave(seg)}>保存</Button>
+                          </Can>
                           <Button variant="outline" size="sm" onClick={() => setEditingId(null)}>取消</Button>
                         </>
                       ) : (
-                        <Button variant="ghost" size="sm" onClick={() => handleEdit(seg)}>编辑</Button>
+                        <Can code="knowledge:update">
+                          <Button variant="ghost" size="sm" onClick={() => handleEdit(seg)}>编辑</Button>
+                        </Can>
                       )}
                     </div>
                   </div>

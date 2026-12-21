@@ -15,7 +15,7 @@ import {
   LogOut,
   Home
 } from 'lucide-react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,32 +25,41 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useState } from 'react'
+import { useAuth } from '@/auth/authContextValue'
+import ForbiddenToast from '@/components/ForbiddenToast'
 
 export default function DashboardLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [systemMenuOpen, setSystemMenuOpen] = useState(false)
+  const { user, hasPermission, logout } = useAuth()
+  const [systemMenuOpen, setSystemMenuOpen] = useState(() =>
+    location.pathname.startsWith('/system'),
+  )
 
   const menuItems = [
-    { path: '/', icon: LayoutDashboard, label: '工作台' },
-    { path: '/agents', icon: Bot, label: 'Agent管理' },
-    { path: '/models', icon: Brain, label: '模型管理' },
-    { path: '/prompts', icon: FileText, label: 'Prompt管理' },
-    { path: '/knowledge', icon: Database, label: '知识库' },
-    { path: '/tools', icon: Wrench, label: '工具管理' },
-    { path: '/conversations', icon: MessageSquare, label: '对话日志' },
-    { path: '/analytics', icon: BarChart3, label: '数据统计' },
-  ]
+    { path: '/', icon: LayoutDashboard, label: '工作台', perm: null },
+    { path: '/agents', icon: Bot, label: 'Agent管理', perm: 'agent:list' },
+    { path: '/models', icon: Brain, label: '模型管理', perm: 'model:list' },
+    { path: '/prompts', icon: FileText, label: 'Prompt管理', perm: 'prompt:list' },
+    { path: '/knowledge', icon: Database, label: '知识库', perm: 'knowledge:list' },
+    { path: '/tools', icon: Wrench, label: '工具管理', perm: 'tool:list' },
+    { path: '/conversations', icon: MessageSquare, label: '对话日志', perm: null },
+    { path: '/analytics', icon: BarChart3, label: '数据统计', perm: null },
+  ] as const
 
   const systemMenuItems = [
-    { path: '/system/users', label: '用户管理' },
-    { path: '/system/roles', label: '角色管理' },
-    { path: '/system/permissions', label: '权限管理' },
-    { path: '/system/api-keys', label: 'API密钥' },
-    { path: '/system/audit', label: '审计日志' },
-    { path: '/system/alerts', label: '告警规则' },
-    { path: '/system/settings', label: '系统配置' },
-  ]
+    { path: '/system/users', label: '用户管理', perm: 'user:list' },
+    { path: '/system/roles', label: '角色管理', perm: 'role:list' },
+    { path: '/system/permissions', label: '权限管理', perm: 'permission:list' },
+    { path: '/system/api-keys', label: 'API密钥', perm: null },
+    { path: '/system/audit', label: '审计日志', perm: null },
+    { path: '/system/alerts', label: '告警规则', perm: null },
+    { path: '/system/settings', label: '系统配置', perm: null },
+  ] as const
+
+  const visibleMenuItems = menuItems.filter((item) => !item.perm || hasPermission(item.perm))
+  const visibleSystemMenuItems = systemMenuItems.filter((item) => !item.perm || hasPermission(item.perm))
+  const showSystemMenu = visibleSystemMenuItems.length > 0
 
   const isSystemPath = location.pathname.startsWith('/system')
 
@@ -104,7 +113,7 @@ export default function DashboardLayout() {
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           <div className="text-xs font-semibold text-gray-400 px-3 mb-2">平台功能</div>
           
-          {menuItems.map((item) => {
+          {visibleMenuItems.map((item) => {
             const Icon = item.icon
             const isActive = location.pathname === item.path || 
               (item.path !== '/' && location.pathname.startsWith(item.path))
@@ -130,6 +139,7 @@ export default function DashboardLayout() {
           })}
           
           {/* System Menu with Submenu */}
+          {showSystemMenu && (
           <div className="pt-4">
             <div className="text-xs font-semibold text-gray-400 px-3 mb-2">系统设置</div>
             <div>
@@ -157,7 +167,7 @@ export default function DashboardLayout() {
               
               {systemMenuOpen && (
                 <div className="mt-1 ml-8 space-y-1">
-                  {systemMenuItems.map((item) => {
+                  {visibleSystemMenuItems.map((item) => {
                     const isActive = location.pathname === item.path
                     return (
                       <Link key={item.path} to={item.path}>
@@ -179,6 +189,7 @@ export default function DashboardLayout() {
               )}
             </div>
           </div>
+          )}
         </nav>
 
         {/* User Area at Bottom */}
@@ -187,14 +198,17 @@ export default function DashboardLayout() {
             <DropdownMenuTrigger asChild>
               <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-100 cursor-pointer transition-all">
                 <Avatar className="h-9 w-9 border-2 border-gray-200">
-                  <AvatarImage src="https://api.dicebear.com/7.x/avataaars/svg?seed=admin" />
                   <AvatarFallback className="bg-gradient-to-br from-blue-500 to-purple-600 text-white">
-                    管
+                    {(user?.username || 'U').slice(0, 1).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-gray-900 truncate">管理员</div>
-                  <div className="text-xs text-gray-500 truncate">admin@example.com</div>
+                  <div className="text-sm font-medium text-gray-900 truncate">
+                    {user?.username || '未登录'}
+                  </div>
+                  <div className="text-xs text-gray-500 truncate">
+                    {user?.is_superuser ? '超级管理员' : user?.roles.map((r) => r.name).join('、') || user?.email || '-'}
+                  </div>
                 </div>
                 <ChevronRight className="h-4 w-4 text-gray-400" />
               </div>
@@ -214,7 +228,7 @@ export default function DashboardLayout() {
               <DropdownMenuItem 
                 className="text-red-600"
                 onClick={() => {
-                  import('@/services/auth').then(({ authService }) => authService.logout());
+                  logout();
                   navigate('/login');
                 }}
               >
@@ -254,6 +268,7 @@ export default function DashboardLayout() {
           <Outlet />
         </main>
       </div>
+      <ForbiddenToast />
     </div>
   )
 }
