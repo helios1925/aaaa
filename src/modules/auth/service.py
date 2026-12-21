@@ -1,13 +1,15 @@
 from redis.asyncio.client import Redis
 from src.modules.captcha.service import CaptchaService
 from sqlalchemy.ext.asyncio import AsyncSession
-from src.modules.auth.schema import LoginRequest, TokenResponse
+from src.modules.auth.schema import LoginRequest, MeResponse, RoleBrief, TokenResponse
 from src.modules.captcha.schema import CaptchaVerifyRequest
+from src.modules.user.model import User
 from src.modules.user.repository import UserRepository
+from src.core.deps import get_user_permission_codes
 from src.core.exceptions import BizException
 from src.utils.password_utils import verify_password
 from src.utils.jwt_utils import encode_jwt
-from datetime import datetime, timezone
+from datetime import datetime
 from loguru import logger
 
 
@@ -46,8 +48,32 @@ class AuthService:
         payload = {"sub": str(user.id), "username": user.username, "email": user.email}
 
         token = encode_jwt(payload)
-        logger.info(f"生成token: {token}")
+        # 安全约束：仅记录用户标识，不记录令牌明文。
+        logger.info(f"用户 [{user.username}] 登录成功，已签发访问令牌")
 
 
 
         return TokenResponse(access_token=token)
+
+    async def get_me(self, user: User) -> MeResponse:
+        """组装当前登录用户的档案信息、角色与有效权限码。
+
+        Args:
+            user: 当前登录用户（角色与权限已按 selectin 预加载）。
+
+        Returns:
+            MeResponse：包含用户基础信息、角色列表与去重排序后的权限码；
+            无角色用户返回空的 roles 与 permissions。
+        """
+        roles = [RoleBrief.model_validate(role) for role in user.roles]
+        permissions = sorted(get_user_permission_codes(user))
+
+        return MeResponse(
+            id=user.id,
+            username=user.username,
+            email=user.email,
+            is_active=user.is_active,
+            is_superuser=user.is_superuser,
+            roles=roles,
+            permissions=permissions,
+        )

@@ -7,7 +7,7 @@ from src.infra.database import get_db
 from src.core.base_schema import ResponseSchema, PageResult
 from src.modules.user.schema import UserCreate, UserRead, UserAssignRoles, UserWithRolesRead
 from src.modules.user.service import UserService
-from src.core.deps import get_current_user
+from src.core.deps import get_current_user, require_permission
 
 router = APIRouter(prefix="/users", tags=["User"])
 
@@ -20,6 +20,7 @@ def get_user_service(db: AsyncSession = Depends(get_db)) -> UserService:
 @router.post("", response_model=ResponseSchema[UserRead], summary="创建用户")
 async def create_user(
     data: UserCreate,
+    _user: User = Depends(require_permission("user:create")),
     svc: UserService = Depends(get_user_service),
 ):
     # 由于返回的是 ORM 模型对象 
@@ -29,7 +30,8 @@ async def create_user(
 
 @router.get("/search", response_model=ResponseSchema[PageResult[UserRead]], summary="分页搜索用户")
 async def list_search_results(svc: UserService = Depends(get_user_service),
-                              params: PageParams = Depends()):
+                              params: PageParams = Depends(),
+                              _user: User = Depends(require_permission("user:list"))):
     """分页搜索权限"""
     users, total_count = await svc.search_page(params.offset, params.page_size, params.keyword)
 
@@ -44,7 +46,7 @@ async def list_search_results(svc: UserService = Depends(get_user_service),
     return ResponseSchema(data=page_result)
 
 @router.get("/me", response_model=ResponseSchema[UserRead], summary="获取当前登录用户信息")
-async def get_current_user(
+async def get_my_profile(
     current_user: User = Depends(get_current_user)
 ):
     
@@ -54,6 +56,7 @@ async def get_current_user(
 async def get_user(
     user_id: int,
     svc: UserService = Depends(get_user_service),
+    _user: User = Depends(require_permission("user:list")),
 ):
     user = await svc.get_user(user_id)
     return ResponseSchema(data=UserWithRolesRead.model_validate(user))
@@ -64,6 +67,7 @@ async def list_users(
     offset: int = 0,
     limit: int = 100,
     svc: UserService = Depends(get_user_service),
+    _user: User = Depends(require_permission("user:list")),
 ):
     users = await svc.list_users(offset, limit)
     return ResponseSchema(data=[UserRead.model_validate(u) for u in users])
@@ -74,6 +78,7 @@ async def user_assign_roles(
     user_id: int,
     roles: UserAssignRoles,
     svc: UserService = Depends(get_user_service),
+    _user: User = Depends(require_permission("user:assign-role")),
 ):
     user = await svc.assign_roles(user_id, roles.role_ids)
     return ResponseSchema(data=UserWithRolesRead.model_validate(user))
@@ -84,6 +89,7 @@ async def user_assign_roles(
 async def get_user_roles_list(
     user_id: int,
     svc: UserService = Depends(get_user_service),
+    _user: User = Depends(require_permission("user:list")),
 ):
     user = await svc.get_user_with_roles(user_id)
     if user.roles:
@@ -95,6 +101,7 @@ async def get_user_roles_list(
 async def delete_user(
     user_id: int,
     svc: UserService = Depends(get_user_service),
+    _user: User = Depends(require_permission("user:delete")),
 ):
     user = await svc.delete_user(user_id)
     return ResponseSchema()
