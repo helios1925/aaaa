@@ -15,6 +15,7 @@ function renderAt(path: string, user: ReturnType<typeof makeUser>) {
           <Route element={<RoutePermissionGuard />}>
             <Route path="/agents/create" element={<div>创建 Agent 页面</div>} />
             <Route path="/agents" element={<div>Agent 列表页面</div>} />
+            <Route path="/assistant" element={<div>智能助手页面</div>} />
             <Route path="/profile" element={<div>个人中心页面</div>} />
           </Route>
         </Routes>
@@ -35,6 +36,19 @@ describe('RoutePermissionGuard', () => {
     const creator = makeUser({ permissions: ['agent:create'] })
     renderAt('/agents/create', creator)
     expect(screen.getByText('创建 Agent 页面')).toBeTruthy()
+  })
+
+  it('无权限用户直达 /assistant → 重定向 403', () => {
+    const guest = makeUser({ permissions: [] })
+    renderAt('/assistant', guest)
+    expect(screen.getByText('403 无权限')).toBeTruthy()
+    expect(screen.queryByText('智能助手页面')).toBeNull()
+  })
+
+  it('持有 assistant:chat 的用户可以访问 /assistant', () => {
+    const ops = makeUser({ permissions: ['assistant:chat'] })
+    renderAt('/assistant', ops)
+    expect(screen.getByText('智能助手页面')).toBeTruthy()
   })
 
   it('运营人员可以访问列表页', () => {

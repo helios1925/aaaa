@@ -229,7 +229,7 @@ async def create_item(
 | `test/rbac/test_rbac_service.py` | 15 | 纯规则判定 |
 | `test/rbac/test_rbac_repository.py` | 5 | 联表查询、权限回收 |
 | `test/rbac/test_rbac_api.py` | 18 | `/rbac/check` 放行/拒绝/401/422；撤销权限后 403、授权后 200 的端到端用例 |
-| `test/rbac/test_rbac_route_audit.py` | 16 | 白名单外路由必须声明权限码；权限码与 46 项目录双向覆盖；13 条路由映射抽样 |
+| `test/rbac/test_rbac_route_audit.py` | 16 | 白名单外路由必须声明权限码；权限码与 47 项目录双向覆盖；13 条路由映射抽样 |
 | 既有 5 个文件（均在 `test/rbac/`） | 119 | 回归：9 个模块写接口 403、只读放行、超管与通配、`/auth/me` |
 
 执行：

@@ -13,6 +13,7 @@ import { PromptList, PromptCreate, PromptVersions } from './pages/prompt'
 import { KnowledgeList, KnowledgeCreate, KnowledgeDetail, KnowledgeDocuments, KnowledgeSegments, KnowledgeTest } from './pages/knowledge'
 import { ToolList, ToolCreate, ToolDetail } from './pages/tool'
 import { ConversationList, ConversationDetail } from './pages/conversation'
+import { AssistantChat } from './pages/assistant'
 import { AnalyticsUsage, AnalyticsCosts, AnalyticsEvaluation } from './pages/analytics'
 import { SystemUsers, SystemRoles, SystemPermissions, SystemApiKeys, SystemAudit, SystemAlerts, SystemSettings } from './pages/system'
 
@@ -35,6 +36,9 @@ function App() {
             {/* User Routes */}
             <Route path="profile" element={<Profile />} />
             <Route path="settings" element={<Settings />} />
+
+            {/* Assistant */}
+            <Route path="assistant" element={<AssistantChat />} />
 
             {/* Agent Routes */}
             <Route path="agents" element={<AgentList />} />

@@ -9,7 +9,7 @@
 | 序号 | 文档 | 一句话摘要 |
 | ---: | --- | --- |
 | 1 | [01-authorization-design.md](01-authorization-design.md) | 说明 `User M:N Role M:N Permission` 权限模型、超管豁免/精确码/模块通配/即时生效的判定规则、请求时序、401/403 错误语义与新增接口的权限声明方式。 |
-| 2 | [02-permission-map.md](02-permission-map.md) | 给出 9 个模块 46 个权限码与后端接口、前端菜单/路由的完整映射，标注 admin=46、operator=10，并解释特殊权限码。 |
+| 2 | [02-permission-map.md](02-permission-map.md) | 给出 10 个模块 47 个权限码与后端接口、前端菜单/路由的完整映射，标注 admin=47、operator=11，并解释特殊权限码。 |
 | 3 | [03-api-reference.md](03-api-reference.md) | 详述 `GET /auth/me`、`POST /rbac/check` 的请求/响应字段与示例、401/403 响应格式、`require_permission` 用法及对既有接口的兼容性。 |
 | 4 | [04-test-summary.md](04-test-summary.md) | 汇总 119 个测试用例全部通过的结果、测试文件清单、401/403/放行/超管/通配/`/auth/me` 的关键结论与未覆盖项。 |
 | 5 | [05-implementation-notes.md](05-implementation-notes.md) | 记录改动文件、权限种子与存量同步脚本用法、安全清理、已知限制、演进建议与多智能体编排流程。 |

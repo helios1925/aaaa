@@ -54,25 +54,27 @@ describe('hasAnyPermission', () => {
 })
 
 describe('Mock 权限目录', () => {
-  it('包含 46 个权限码且无重复', () => {
-    expect(ALL_PERMISSION_CODES).toHaveLength(46)
-    expect(new Set(ALL_PERMISSION_CODES).size).toBe(46)
+  it('包含 47 个权限码且无重复', () => {
+    expect(ALL_PERMISSION_CODES).toHaveLength(47)
+    expect(new Set(ALL_PERMISSION_CODES).size).toBe(47)
   })
 
-  it('运营人员拥有 10 个只读权限', () => {
+  it('运营人员拥有 11 个默认权限', () => {
     const user = resolveMockUser('zhangsan')
-    expect(user.permissions).toHaveLength(10)
+    expect(user.permissions).toHaveLength(11)
     expect(user.permissions).toEqual(OPERATOR_PERMISSION_CODES)
     expect(hasPermission(user, 'agent:list')).toBe(true)
     expect(hasPermission(user, 'agent:read')).toBe(true)
+    expect(hasPermission(user, 'assistant:chat')).toBe(true)
     expect(hasPermission(user, 'agent:create')).toBe(false)
   })
 
-  it('admin 为超级管理员且拥有全部 46 个权限', () => {
+  it('admin 为超级管理员且拥有全部 47 个权限', () => {
     const user = resolveMockUser('admin')
     expect(user.is_superuser).toBe(true)
-    expect(user.permissions).toHaveLength(46)
+    expect(user.permissions).toHaveLength(47)
     expect(hasPermission(user, 'permission:delete')).toBe(true)
+    expect(hasPermission(user, 'assistant:chat')).toBe(true)
   })
 
   it('guest 无角色、无权限且非超管', () => {

@@ -78,7 +78,7 @@ def test_declared_permission_codes_exist_in_catalog() -> None:
 
 
 def test_every_catalog_permission_is_used_by_some_route() -> None:
-    """46 个权限码必须至少落在一个业务路由上（PRD 15.2）。"""
+    """47 个权限码必须至少落在一个业务路由上（PRD 15.2）。"""
     catalog = {code for code, _name, _description in PERM_DEFS}
     declared = {
         code

@@ -8,6 +8,8 @@ interface RoutePermissionRule {
  * 顺序敏感：更具体的规则放在更宽泛的规则之前。
  */
 const ROUTE_PERMISSION_RULES: RoutePermissionRule[] = [
+  // Assistant
+  { pattern: /^\/assistant\/?$/, code: 'assistant:chat' },
   // Agent
   { pattern: /^\/agents\/create\/?$/, code: 'agent:create' },
   { pattern: /^\/agents\/[^/]+\/edit\/?$/, code: 'agent:update' },

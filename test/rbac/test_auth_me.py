@@ -44,27 +44,29 @@ async def test_me_structure(api):
 
 
 async def test_admin_me_has_all_permissions(api):
-    """admin 角色拥有 PERM_DEFS 中的全部 46 个权限码。"""
+    """admin 角色拥有 PERM_DEFS 中的全部 47 个权限码。"""
     client, ctx = api
     data = await _get_me(client, ctx, "admin")
 
-    assert len(PERM_DEFS) == 46
-    assert len(data["permissions"]) == 46
+    assert len(PERM_DEFS) == 47
+    assert len(data["permissions"]) == 47
     assert set(data["permissions"]) == {code for code, _, _ in PERM_DEFS}
     assert "user:create" in data["permissions"]
     assert "role:assign-permission" in data["permissions"]
     assert "agent:rollback" in data["permissions"]
+    assert "assistant:chat" in data["permissions"]
 
 
 async def test_operator_me_has_only_readonly_permissions(api):
-    """operator 仅返回 10 个只读权限码，且按字典序排序。"""
+    """operator 返回 11 个默认权限码，且按字典序排序。"""
     client, ctx = api
     data = await _get_me(client, ctx, "ops")
 
     assert data["is_superuser"] is False
     assert [role["code"] for role in data["roles"]] == ["operator"]
-    assert len(OPERATOR_READONLY_PERMS) == 10
+    assert len(OPERATOR_READONLY_PERMS) == 11
     assert data["permissions"] == sorted(OPERATOR_READONLY_PERMS)
+    assert "assistant:chat" in data["permissions"]
     assert "user:create" not in data["permissions"]
 
 

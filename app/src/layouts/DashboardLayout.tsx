@@ -7,8 +7,9 @@ import {
   LayoutDashboard, 
   Brain, 
   Wrench, 
-  MessageSquare, 
+  MessageSquare,
   BarChart3,
+  Sparkles,
   ChevronRight,
   ChevronDown,
   User,
@@ -38,6 +39,7 @@ export default function DashboardLayout() {
 
   const menuItems = [
     { path: '/', icon: LayoutDashboard, label: '工作台', perm: null },
+    { path: '/assistant', icon: Sparkles, label: '智能助手', perm: 'assistant:chat' },
     { path: '/agents', icon: Bot, label: 'Agent管理', perm: 'agent:list' },
     { path: '/models', icon: Brain, label: '模型管理', perm: 'model:list' },
     { path: '/prompts', icon: FileText, label: 'Prompt管理', perm: 'prompt:list' },

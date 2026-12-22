@@ -17,7 +17,7 @@
 | 目标 | 实现方式 | 状态 |
 | --- | --- | --- |
 | 默认拒绝 | 除公开白名单与仅登录接口外，所有受保护路由显式声明 `Depends(require_permission("<code>"))` | 已实现 |
-| 操作级权限 | 9 个模块、46 个权限码，格式 `<模块>:<动作>` | 已实现 |
+| 操作级权限 | 10 个模块、47 个权限码，格式 `<模块>:<动作>` | 已实现 |
 | 多角色并集 | `User M:N Role M:N Permission`，有效权限为全部角色权限码的并集 | 已实现 |
 | 超管豁免 | `user.is_superuser = true` 在权限码匹配前直接放行，但仍要求登录且账号启用 | 已实现 |
 | 模块通配 | 持有 `模块:*` 即拥有该模块全部动作权限 | 已实现 |
@@ -36,10 +36,10 @@
 2. 统一授权依赖 `require_permission(code)`：判定由 `src/modules/rbac/service.py` 的 `RBACService.ensure` 完成（超管豁免 → 精确码 → `模块:*` 通配 → 拒绝）；权限码在路由注册期解析，非法码会让应用启动失败。
 3. 认证/授权异常体系：`UnauthorizedException`（HTTP 401）、`ForbiddenException`（HTTP 403）。
 4. `GET /api/v1/auth/me` 返回当前用户、角色与有效权限码；`POST /api/v1/rbac/check` 提供仅需登录的权限自检（回库读取最新权限）。
-5. 全部业务路由的权限码挂载：45 个写接口 + 27 个只读接口。
-6. 全新库权限种子（46 码、admin/operator 默认授权）与存量库幂等同步脚本。
+5. 全部业务路由的权限码挂载：46 个写接口 + 28 个只读接口（含智能助手两个接口）。
+6. 全新库权限种子（47 码、admin/operator 默认授权）与存量库幂等同步脚本。
 7. 移除 JWT 明文打印等安全清理。
-8. 单元测试 173 个用例（新增 54 + 回归 119），全部通过；路由巡检测试保证白名单外的接口必须声明权限码，且 46 个权限码全部被接口使用。
+8. 单元测试 173 个用例（新增 54 + 回归 119），全部通过；路由巡检测试保证白名单外的接口必须声明权限码，且 47 个权限码全部被接口使用。
 
 ### 2.2 明确未包含（与 PRD 的差异）
 
@@ -52,7 +52,7 @@
 | 审计日志 | 未记录授权变更与拒绝事件 | 无法追溯“谁在何时改了谁的权限” |
 | 数据级/行级/字段级权限 | 不做 | 只能控制操作，不能控制“只能看自己创建的数据” |
 | 全局通配 `*` | 只支持单模块 `<module>:*` | 超管是唯一的全局放行方式 |
-| 权限缓存 | 每次请求读库，无 Redis 权限缓存 | 当前 46 码量级下可接受；高并发时需评估 |
+| 权限缓存 | 每次请求读库，无 Redis 权限缓存 | 当前 47 码量级下可接受；高并发时需评估 |
 | 登出/令牌黑名单 | 不做 | access token 在有效期内无法主动失效 |
 
 ---
@@ -121,7 +121,7 @@ return {permission.code for role in user.roles for permission in role.permission
 
 - 全小写；模块名与动作名均使用小写英文与连字符（如 `assign-role`、`assign-permission`）。
 - 动作语义：`list` 查看列表/详情（agent 例外，见下）、`read` 查看详情、`create` 新建、`update` 修改、`delete` 删除、`publish` 发布、`rollback` 回滚、`upload` 上传、`test` 测试、`assign-role` 分配角色、`assign-permission` 分配权限。
-- 共 9 个模块、46 个权限码，完整目录见 [02-permission-map.md](02-permission-map.md)。
+- 共 10 个模块、47 个权限码，完整目录见 [02-permission-map.md](02-permission-map.md)。
 
 ### 4.2 通配规则
 
@@ -143,7 +143,8 @@ return {permission.code for role in user.roles for permission in role.permission
 | `knowledge` | 6 | 知识库、文档、分段、检索测试 |
 | `tool` | 5 | 工具 CRUD、启停、测试 |
 | `agent` | 7 | Agent CRUD、发布/启停、回滚 |
-| **合计** | **46** | |
+| `assistant` | 1 | 智能助手对话与模型列表 |
+| **合计** | **47** | |
 
 ---
 
@@ -369,7 +370,7 @@ current_user: User = Depends(get_current_user)
 
 | 取舍点 | 选择 | 理由 |
 | --- | --- | --- |
-| 权限粒度 | 操作级方案 B（46 码） | 能区分“能看不能改/能改不能删”，同时数量可控 |
+| 权限粒度 | 操作级方案 B（47 码） | 能区分“能看不能改/能改不能删”，同时数量可控 |
 | 校验位置 | FastAPI 依赖 `require_permission` | 与既有 `Depends` 风格一致，显式声明、易审计；不用全局中间件以免路径匹配复杂 |
 | 权限存储 | 不写入 JWT，每次请求读库 | 保证即时生效，避免 token 膨胀与撤销困难 |
 | 通配 | 仅 `<module>:*` | 满足历史通配权限与模块级授权，风险低于全局 `*` |

@@ -9,8 +9,8 @@
 
 ## 1. 总览
 
-- 9 个模块，46 个权限码，格式 `<模块>:<动作>`。
-- 内置 `admin` 角色拥有全部 46 项权限；内置 `operator` 角色默认拥有 10 项只读权限。
+- 10 个模块，47 个权限码，格式 `<模块>:<动作>`。
+- 内置 `admin` 角色拥有全部 47 项权限；内置 `operator` 角色默认拥有 11 项权限（智能助手 MVP 起新增 `assistant:chat`）。
 - 内置 `admin` 用户 `is_superuser = true` 且绑定 `admin` 角色；超管即使没有任何角色也放行全部受保护接口。
 - 权限码与接口的对应关系以代码为准；同一权限码可覆盖多个接口。
 
@@ -25,16 +25,17 @@
 | knowledge | 6 | 1 | 知识库 `/knowledge` |
 | tool | 5 | 1 | 工具管理 `/tools` |
 | agent | 7 | 2 | Agent 管理 `/agents` |
-| **合计** | **46** | **10** | |
+| assistant | 1 | 1 | 智能助手 `/assistant` |
+| **合计** | **47** | **11** | |
 
 角色授权矩阵：
 
 | 角色 | 权限数 | 权限码 |
 | --- | ---: | --- |
-| `admin` | 46 | 全部 46 个权限码 |
-| `operator` | 10 | `user:list`、`role:list`、`permission:list`、`provider:list`、`model:list`、`prompt:list`、`knowledge:list`、`tool:list`、`agent:list`、`agent:read` |
+| `admin` | 47 | 全部 47 个权限码 |
+| `operator` | 11 | `user:list`、`role:list`、`permission:list`、`provider:list`、`model:list`、`prompt:list`、`knowledge:list`、`tool:list`、`agent:list`、`agent:read`、`assistant:chat` |
 
-> 说明：operator 只读权限来自 `init_data.OPERATOR_READONLY_PERMS`；不包含任何写操作权限。
+> 说明：operator 默认权限来自 `init_data.OPERATOR_READONLY_PERMS`（历史名称保留，现含助手调用）；除 `assistant:chat` 外不包含任何写操作权限。
 
 ---
 
@@ -139,6 +140,12 @@
 | `agent:publish` | 发布 Agent | `POST /agents/{agent_id}/publish`、`POST /agents/{agent_id}/start`、`POST /agents/{agent_id}/stop` | 否 | 「发布」「启动」「停止」按钮 |
 | `agent:rollback` | 回滚 Agent | `POST /agents/{agent_id}/rollback` | 否 | 版本页「回滚」按钮 |
 
+### 2.10 assistant 模块（1 码）
+
+| 权限码 | 名称 | 覆盖后端接口 | operator | 前端菜单/路由 |
+| --- | --- | --- | :---: | --- |
+| `assistant:chat` | 使用智能助手 | `GET /assistant/models`、`POST /assistant/chat` | 是 | 智能助手 `/assistant` |
+
 ---
 
 ## 3. 特殊权限码说明
@@ -192,10 +199,10 @@
 
 | 类别 | 数量 | 说明 |
 | --- | ---: | --- |
-| 权限码 | 46 | 9 个模块，全部落在至少一个接口上 |
-| 受保护写接口 | 45 | 全部声明权限码；operator 访问均返回 403 |
-| 受保护只读接口 | 27 | 全部声明 `:list` 或 `agent:read`；operator 访问均返回 200 |
-| 仅需登录接口 | 2 | `GET /auth/me`、`GET /users/me` |
+| 权限码 | 47 | 10 个模块，全部落在至少一个接口上 |
+| 受保护写接口 | 46 | 全部声明权限码；operator 访问均返回 403（`assistant:chat` 除外） |
+| 受保护只读接口 | 28 | 全部声明 `:list` 或 `agent:read`；operator 访问均返回 200 |
+| 仅需登录接口 | 3 | `GET /auth/me`、`GET /users/me`、`POST /rbac/check` |
 | 公开接口 | 4 | `GET /health`、`GET/POST /captcha`、`POST /auth/login` |
 | 未实现接口 | — | `POST /auth/refresh` 本期未实现 |
 

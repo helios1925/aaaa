@@ -69,7 +69,7 @@ api.py（路由 + Depends 权限依赖）
 
 | 文件 | 改动 |
 | --- | --- |
-| `init_data.py` | `PERM_DEFS` 调整为 46 个权限码；`OPERATOR_READONLY_PERMS` 为 10 项；`seed_auth` 为 admin/operator 分配默认权限 |
+| `init_data.py` | `PERM_DEFS` 调整为 47 个权限码（含智能助手）；`OPERATOR_READONLY_PERMS` 为 11 项；`seed_auth` 为 admin/operator 分配默认权限 |
 | `scripts/sync_rbac_permissions.py` | 新增幂等、只增不删的存量库权限同步脚本 |
 
 ### 2.5 测试与多智能体
@@ -183,9 +183,9 @@ cd D:/zip解压
 
 - 仅当 `users` 表为空时执行（其他 seed 函数同样按表判空）；
 - 创建内置角色：`admin`（管理员）、`operator`（运营人员）；
-- 创建 46 个具体权限码，来自 `PERM_DEFS`，按 user/role/permission/provider/model/prompt/knowledge/tool/agent 分组；
-- 为 `admin` 角色授予全部 46 项；
-- 为 `operator` 角色授予 `OPERATOR_READONLY_PERMS` 中的 10 项只读权限；
+- 创建 47 个具体权限码，来自 `PERM_DEFS`，按 user/role/permission/provider/model/prompt/knowledge/tool/agent/assistant 分组；
+- 为 `admin` 角色授予全部 47 项；
+- 为 `operator` 角色授予 `OPERATOR_READONLY_PERMS` 中的 11 项默认权限；
 - 创建内置 `admin` 用户（`is_superuser=True`，密码来自 `ADMIN_CREDENTIALS`，默认 `123456`），并绑定 `admin` 角色；
 - 全新种子不创建旧通配权限（如 `agent:*`）与历史权限（`user:update`、`role:assign`）。
 
@@ -200,9 +200,9 @@ cd D:/zip解压
 
 脚本行为：
 
-1. 读取数据库现有权限码，缺失的 46 个规范权限码按 `PERM_DEFS` 补齐；
-2. 为内置 `admin` 角色补齐全部 46 项授权；
-3. 为内置 `operator` 角色补齐 10 项只读授权；
+1. 读取数据库现有权限码，缺失的 47 个规范权限码按 `PERM_DEFS` 补齐；
+2. 为内置 `admin` 角色补齐全部 47 项授权；
+3. 为内置 `operator` 角色补齐 11 项默认授权；
 4. 不删除任何既有权限、角色授权或用户角色绑定；
 5. 不修改自定义角色与用户；
 6. 先 `select` 判重再 `insert`，不依赖数据库方言的 upsert；
@@ -328,7 +328,7 @@ flowchart TD
 
 ### 8.3 实际结果
 
-- 编码子智能体完成核心依赖、认证接口、46 码种子、同步脚本与 9 个业务模块路由挂载；
+- 编码子智能体完成核心依赖、认证接口、47 码种子、同步脚本与 9 个业务模块路由挂载；
 - 测试子智能体完成 `test/rbac/` 下 1 个 `conftest.py` 与 9 个测试文件、173 个用例（v1.1 新增 54 例 + 既有回归 119 例），全部通过；
 - 文档子智能体完成本目录 6 篇文档；
 - 测试报告：[unit-test-report.md](unit-test-report.md)。
@@ -355,8 +355,8 @@ cd D:/zip解压
 
 手工验证建议：
 
-1. 用 `admin` 登录，调用 `GET /api/v1/auth/me`，确认 `is_superuser=true`、`permissions` 含 46 项；
-2. 用 `operator` 登录，确认 `permissions` 恰为 10 项只读码；
+1. 用 `admin` 登录，调用 `GET /api/v1/auth/me`，确认 `is_superuser=true`、`permissions` 含 47 项；
+2. 用 `operator` 登录，确认 `permissions` 恰为 11 项默认权限；
 3. operator 调用 `POST /api/v1/agents`，确认 HTTP 403 且 `message` 为 `无权限：agent:create`；
 4. 不带 token 调用 `GET /api/v1/users`，确认 HTTP 401；
 5. 修改 operator 角色权限后，用同一 token 立即复查接口，确认无需重新登录；
@@ -364,11 +364,11 @@ cd D:/zip解压
 
 文档自检记录：
 
-- 46 个权限码与 `init_data.PERM_DEFS`、各 `api.py` 中 `require_permission(...)` 声明逐一比对，无缺漏、无多余；
+- 47 个权限码与 `init_data.PERM_DEFS`、各 `api.py` 中 `require_permission(...)` 声明逐一比对，无缺漏、无多余；
 - 9 个业务模块 73 个路由 + auth 模块 2 个路由 = 75 个路由（不含 captcha 与本次新增的 `POST /rbac/check`），“方法 + 路径 + 权限码”与文档映射一致；
 - 4 个无权限码路由（`POST /auth/login`、`GET /auth/me`、`GET /users/me`、`POST /rbac/check`）符合公开/仅登录约定；`GET /health`、`GET/POST /captcha` 为公开接口；
 - 401/403 消息、登录业务码、`/auth/me` 字段与代码一致；
-- 复跑 `pytest test/rbac`：173 passed（其中 `test_rbac_route_audit.py` 用静态断言保证白名单外的路由必须声明权限码，且 46 个权限码全部被接口使用）。
+- 复跑 `pytest test/rbac`：173 passed（其中 `test_rbac_route_audit.py` 用静态断言保证白名单外的路由必须声明权限码，且 47 个权限码全部被接口使用）。
 
 ---
 

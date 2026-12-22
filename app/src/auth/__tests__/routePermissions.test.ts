@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { getRequiredPermission } from '@/auth/routePermissions'
 
 describe('getRequiredPermission', () => {
+  it('智能助手路由映射', () => {
+    expect(getRequiredPermission('/assistant')).toBe('assistant:chat')
+    expect(getRequiredPermission('/assistant/')).toBe('assistant:chat')
+  })
+
   it('Agent 路由映射', () => {
     expect(getRequiredPermission('/agents')).toBe('agent:list')
     expect(getRequiredPermission('/agents/create')).toBe('agent:create')

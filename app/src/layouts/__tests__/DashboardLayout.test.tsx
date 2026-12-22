@@ -28,6 +28,7 @@ describe('DashboardLayout 菜单权限', () => {
 
     expect(screen.getByText('Agent管理')).toBeTruthy()
     expect(screen.getByText('知识库')).toBeTruthy()
+    expect(screen.getByText('智能助手')).toBeTruthy()
     expect(screen.getByText('系统管理')).toBeTruthy()
 
     fireEvent.click(screen.getByText('系统管理'))
@@ -47,6 +48,7 @@ describe('DashboardLayout 菜单权限', () => {
     expect(screen.getByText('数据统计')).toBeTruthy()
     expect(screen.queryByText('Agent管理')).toBeNull()
     expect(screen.queryByText('模型管理')).toBeNull()
+    expect(screen.queryByText('智能助手')).toBeNull()
     // 系统管理分组仍可见（API 密钥、审计日志等本期仅需登录），但用户/角色/权限需权限码
     expect(screen.getByText('系统管理')).toBeTruthy()
     fireEvent.click(screen.getByText('系统管理'))
@@ -60,6 +62,7 @@ describe('DashboardLayout 菜单权限', () => {
 
     expect(screen.getByText('Agent管理')).toBeTruthy()
     expect(screen.getByText('Prompt管理')).toBeTruthy()
+    expect(screen.getByText('智能助手')).toBeTruthy()
     expect(screen.getByText('系统管理')).toBeTruthy()
   })
 

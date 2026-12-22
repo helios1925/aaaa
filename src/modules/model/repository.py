@@ -29,6 +29,20 @@ class ModelRepository(BaseRepository[LLMModel]):
         result = await self.db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_available_models(self) -> list[LLMModel]:
+        """获取全部状态为 available 的模型（按主键升序）。
+
+        Returns:
+            可用模型列表；无可用模型时为空列表。
+        """
+        stmt = (
+            select(LLMModel)
+            .where(LLMModel.status == "available")
+            .order_by(LLMModel.id.asc())
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
     async def search_page(
         self, offset: int, limit: int, keyword: str | None
     ) -> tuple[list[LLMModel], int]:

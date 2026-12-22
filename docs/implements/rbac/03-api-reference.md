@@ -115,7 +115,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 | 用户形态 | `roles` | `permissions` | `is_superuser` |
 | --- | --- | --- | --- |
-| 内置 `admin` | `[{"code":"admin", ...}]` | 全部 46 个权限码 | `true` |
+| 内置 `admin` | `[{"code":"admin", ...}]` | 全部 47 个权限码 | `true` |
 | 无角色的超管 | `[]` | `[]` | `true` |
 | 仅持有 `agent:*` 的用户 | 对应角色 | `["agent:*"]` | `false` |
 
@@ -380,8 +380,8 @@ POST /api/v1/rbac/check
 
 ### 8.2 行为变化（挂载权限码）
 
-- 45 个写接口：user 3、role 4、permission 3、provider 4、model 3、prompt 5、knowledge 10、tool 6、agent 7。
-- 27 个只读接口：user 4、role 3、permission 3、provider 2、model 2、prompt 3、knowledge 5、tool 2、agent 3。
+- 46 个写接口：user 3、role 4、permission 3、provider 4、model 3、prompt 5、knowledge 10、tool 6、agent 7、assistant 1。
+- 28 个只读接口：user 4、role 3、permission 3、provider 2、model 2、prompt 3、knowledge 5、tool 2、agent 3、assistant 1。
 - 完整映射见 [02-permission-map.md](02-permission-map.md)。
 
 ### 8.3 不变（公开/仅登录）

@@ -1,6 +1,6 @@
 import type { CurrentUser } from './permissions'
 
-/** 与后端 init_data.PERM_DEFS 完全一致的 46 个权限码。 */
+/** 与后端 init_data.PERM_DEFS 完全一致的 47 个权限码。 */
 export const ALL_PERMISSION_CODES: string[] = [
   // user
   'user:list',
@@ -57,9 +57,11 @@ export const ALL_PERMISSION_CODES: string[] = [
   'agent:delete',
   'agent:publish',
   'agent:rollback',
+  // assistant
+  'assistant:chat',
 ]
 
-/** 运营人员默认只读权限（与后端 OPERATOR_READONLY_PERMS 一致）。 */
+/** 运营人员默认权限（与后端 OPERATOR_READONLY_PERMS 一致）。 */
 export const OPERATOR_PERMISSION_CODES: string[] = [
   'user:list',
   'role:list',
@@ -71,6 +73,7 @@ export const OPERATOR_PERMISSION_CODES: string[] = [
   'tool:list',
   'agent:list',
   'agent:read',
+  'assistant:chat',
 ]
 
 /** Mock 模式下按用户名解析当前用户：admin 超管、guest 无权限、其余为运营人员。 */

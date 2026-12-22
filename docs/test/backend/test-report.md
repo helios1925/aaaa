@@ -9,7 +9,7 @@
 | 测试代码 | `test/rbac/`（9 个测试文件） |
 | 用例总数 | 173 |
 | 结果 | **RBAC 子集：173 passed，0 failed，通过率 100%** |
-| 全量结果 | 180 passed，2 failed（均为改动前已存在的外部依赖问题，见 3.2） |
+| 全量结果 | 211 passed，2 failed（均为改动前已存在的外部依赖问题，见 3.2） |
 | 执行命令 | `.venv/Scripts/python.exe -m pytest test/rbac -q` |
 | 执行耗时 | 约 5.8 秒 |
 
@@ -67,10 +67,10 @@ $ .venv/Scripts/python.exe -m pytest test/rbac -q
 
 ```text
 $ .venv/Scripts/python.exe -m pytest -q
-2 failed, 180 passed in 39.52s
+2 failed, 211 passed in 39.36s
 ```
 
-`pytest.ini` 已设置 `testpaths = test`，全量口径为仓库内测试 182 例（`test/rbac/` 173 + `test/` 根目录历史用例 9），其中 180 passed、2 failed。设置前裸跑会额外收集工作区中未纳入版本管理的 `002/` 第三方 skills 目录，结果不可复现，故不再作为口径。
+`pytest.ini` 已设置 `testpaths = test`，全量口径为仓库内测试 213 例（`test/rbac/` 173 + `test/assistant/` 31 + `test/` 根目录历史用例 9），其中 211 passed、2 failed。设置前裸跑会额外收集工作区中未纳入版本管理的 `002/` 第三方 skills 目录，结果不可复现，故不再作为口径。
 
 两个失败用例与本次改动无关，均为改动前已存在的问题：
 
@@ -85,7 +85,7 @@ $ .venv/Scripts/python.exe -m pytest -q
 |---|---|---|
 | 语法编译 | `python -m compileall src/modules/rbac` | 通过 |
 | 代码规范 | `python -m ruff check src/modules/rbac src/core/deps.py src/modules/auth/service.py --line-length 100` | 仅 6 处 `B008`（FastAPI `Depends(...)` 作为参数默认值），为项目既有写法，判定为可接受 |
-| 路由审计 | 导入 `src.main:app` 并枚举全部 `/api/v1` 路由 | 白名单外 72 个业务路由全部声明权限码，且权限码均在 46 项目录内（已固化为 `test_rbac_route_audit.py`） |
+| 路由审计 | 导入 `src.main:app` 并枚举全部 `/api/v1` 路由 | 白名单外 74 个业务路由全部声明权限码，且权限码均在 47 项目录内（已固化为 `test_rbac_route_audit.py`） |
 | 路由注册 | 导入 `src.main:app` 并枚举路由 | `/api/v1/rbac/check` 已注册 |
 | OpenAPI | `app.openapi()` | 生成成功且包含 `/api/v1/rbac/check` |
 
@@ -103,7 +103,7 @@ $ .venv/Scripts/python.exe -m pytest -q
    - A-16 端到端验证：撤销 operator 的 `agent:list` 后，同一令牌的下一次 `GET /agents` 立即返回 403；R-05 从仓库层验证同一行为。
 4. **入参校验前移**：非法权限码在 Pydantic 层被拒绝（422），不会进入判定逻辑；`agent:*` 这类通配码可作为查询目标（A-14、A-15）。
 5. **超管不查库**：`/rbac/check` 对超管直接返回 `matched_by=superuser`，避免一次无意义查询。
-6. **默认拒绝可回归**：T-01/T-02 遍历全部路由，保证白名单外的 72 个业务路由都声明了权限码，且权限码都在 46 项目录内；T-03～T-15 抽样核对映射。
+6. **默认拒绝可回归**：T-01/T-02 遍历全部路由，保证白名单外的 74 个业务路由都声明了权限码，且权限码都在 47 项目录内；T-03～T-15 抽样核对映射。
 
 ## 6. 已知限制与后续建议
 

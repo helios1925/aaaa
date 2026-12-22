@@ -84,9 +84,11 @@ PERM_DEFS = [
     ("agent:delete", "删除Agent", "删除 Agent"),
     ("agent:publish", "发布Agent", "发布版本与启停 Agent"),
     ("agent:rollback", "回滚Agent", "回滚 Agent 版本"),
+    # assistant
+    ("assistant:chat", "使用智能助手", "调用大模型进行对话"),
 ]
 
-# operator 角色的默认只读权限（10 项）
+# operator 角色的默认权限（11 项；历史上均为只读，现另含智能助手调用）
 OPERATOR_READONLY_PERMS = {
     "user:list",
     "role:list",
@@ -98,6 +100,7 @@ OPERATOR_READONLY_PERMS = {
     "tool:list",
     "agent:list",
     "agent:read",
+    "assistant:chat",
 }
 
 ADMIN_CREDENTIALS = ("admin", "123456", "admin@example.com")
