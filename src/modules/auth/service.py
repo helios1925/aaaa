@@ -1,17 +1,18 @@
+from datetime import datetime
+
+from loguru import logger
 from redis.asyncio.client import Redis
-from src.modules.captcha.service import CaptchaService
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.core.exceptions import BizException
 from src.modules.auth.schema import LoginRequest, MeResponse, RoleBrief, TokenResponse
 from src.modules.captcha.schema import CaptchaVerifyRequest
+from src.modules.captcha.service import CaptchaService
+from src.modules.rbac.service import RBACService
 from src.modules.user.model import User
 from src.modules.user.repository import UserRepository
-from src.core.deps import get_user_permission_codes
-from src.core.exceptions import BizException
-from src.utils.password_utils import verify_password
 from src.utils.jwt_utils import encode_jwt
-from datetime import datetime
-from loguru import logger
-
+from src.utils.password_utils import verify_password
 
 # 未来推荐，每个svc 注入 db: AsyncSession 和 redis: Redis
 
@@ -66,7 +67,7 @@ class AuthService:
             无角色用户返回空的 roles 与 permissions。
         """
         roles = [RoleBrief.model_validate(role) for role in user.roles]
-        permissions = sorted(get_user_permission_codes(user))
+        permissions = sorted(RBACService.effective_codes(user))
 
         return MeResponse(
             id=user.id,

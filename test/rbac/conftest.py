@@ -245,6 +245,15 @@ async def _seed(session: AsyncSession) -> SeedContext:
             is_active=True,
             is_superuser=False,
         ),
+        # 普通用户且无任何角色：验证默认拒绝，以及授权后同一令牌放行
+        "plain": User(
+            id=8,
+            username="plain",
+            email="plain@example.com",
+            hashed_password=HASHED_PASSWORD,
+            is_active=True,
+            is_superuser=False,
+        ),
     }
     session.add_all(users.values())
     await session.flush()
@@ -279,9 +288,10 @@ async def _seed(session: AsyncSession) -> SeedContext:
     return ctx
 
 
-@pytest_asyncio.fixture
-async def api() -> AsyncIterator[tuple[AsyncClient, SeedContext]]:
-    """提供绑定到独立内存数据库的 HTTP 客户端与种子上下文。"""
+async def _client_with_db() -> AsyncIterator[
+    tuple[AsyncClient, SeedContext, async_sessionmaker[AsyncSession]]
+]:
+    """构造绑定到独立内存数据库的客户端、种子上下文与会话工厂。"""
     engine = create_async_engine(
         "sqlite+aiosqlite://",
         poolclass=StaticPool,
@@ -317,9 +327,48 @@ async def api() -> AsyncIterator[tuple[AsyncClient, SeedContext]]:
     transport = ASGITransport(app=app)
     try:
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            yield client, ctx
+            yield client, ctx, session_factory
     finally:
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(get_redis_client, None)
         await fake_redis.aclose()
+        await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def api() -> AsyncIterator[tuple[AsyncClient, SeedContext]]:
+    """提供绑定到独立内存数据库的 HTTP 客户端与种子上下文。"""
+    async for client, ctx, _session_factory in _client_with_db():
+        yield client, ctx
+
+
+@pytest_asyncio.fixture
+async def api_with_db() -> AsyncIterator[
+    tuple[AsyncClient, SeedContext, async_sessionmaker[AsyncSession]]
+]:
+    """在 ``api`` 基础上额外暴露会话工厂，供权限变更即时生效的用例使用。"""
+    async for client, ctx, session_factory in _client_with_db():
+        yield client, ctx, session_factory
+
+
+@pytest_asyncio.fixture
+async def db_session() -> AsyncIterator[AsyncSession]:
+    """提供一套独立种子数据的数据库会话，供数据访问层测试直接使用。"""
+    engine = create_async_engine(
+        "sqlite+aiosqlite://",
+        poolclass=StaticPool,
+        connect_args={"check_same_thread": False},
+    )
+    session_factory = async_sessionmaker(
+        engine, class_=AsyncSession, expire_on_commit=False
+    )
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+    try:
+        async with session_factory() as session:
+            await _seed(session)
+            yield session
+    finally:
         await engine.dispose()

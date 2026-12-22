@@ -1,8 +1,10 @@
 # 05 实现说明与运维
 
-> 文档版本：v1.0（2026-12-21）
+> 文档版本：v1.1（2026-12-22）
 > 范围：后端 RBAC 授权功能的实现记录、种子与存量同步、安全清理、已知限制、演进建议与多智能体编排
-> 相关文档：[01 授权设计](01-authorization-design.md)、[02 权限映射](02-permission-map.md)、[03 接口参考](03-api-reference.md)、[04 测试摘要](04-test-summary.md)
+> 相关文档：[01 授权设计](01-authorization-design.md)、[02 权限映射](02-permission-map.md)、[03 接口参考](03-api-reference.md)、[06 独立模块开发手册](06-rbac-package.md)
+>
+> 版本说明：v1.1 起授权判定迁入 `src/modules/rbac` 独立包（五件套），本文第 3.2 节与“改动文件”表已同步；历史测试摘要见 04，最新测试用例与报告见 `docs/test/backend/`。
 
 ---
 
@@ -18,9 +20,10 @@ api.py（路由 + Depends 权限依赖）
         → schema.py（Pydantic 请求/响应）
 ```
 
-认证与授权作为横切能力放在 `src/core/`：
+认证与授权作为横切能力处理：
 
-- `src/core/deps.py`：`get_current_user`、`get_user_permission_codes`、`require_permission`；
+- `src/core/deps.py`：`get_current_user`、`require_permission`（薄适配，委托 RBACService）；
+- `src/modules/rbac/`：授权判定五件套（`model` / `schema` / `repository` / `service` / `api`）；
 - `src/core/exceptions.py`：`BizException` 增加 `http_status`，新增 `UnauthorizedException`、`ForbiddenException`；
 - 各业务模块 `api.py`：挂载 `Depends(require_permission("<code>"))`；
 - `src/modules/auth/`：新增 `GET /auth/me`；
@@ -37,7 +40,7 @@ api.py（路由 + Depends 权限依赖）
 | 文件 | 改动 |
 | --- | --- |
 | `src/core/exceptions.py` | `BizException` 新增 `http_status`；新增 `UnauthorizedException`（401）、`ForbiddenException`（403）；异常处理器按 `http_status or 200` 返回，响应体固定 `{code, message, data}` |
-| `src/core/deps.py` | 新增 `bearer_scheme`（`HTTPBearer(auto_error=False)`）、`get_user_permission_codes`、`_module_wildcard`、`require_permission`；`get_current_user` 统一抛 401；移除调试输出 |
+| `src/core/deps.py` | 新增 `bearer_scheme`（`HTTPBearer(auto_error=False)`）与 `require_permission`；`get_current_user` 统一抛 401；移除调试输出；v1.1 起授权判定委托 `src/modules/rbac/service.py` |
 | `src/utils/jwt_utils.py` | 移除令牌明文打印与调试输出；保留 `encode_jwt` / `verify_jwt` / `oauth2_scheme` |
 
 ### 2.2 认证模块
@@ -73,13 +76,17 @@ api.py（路由 + Depends 权限依赖）
 
 | 文件 | 改动 |
 | --- | --- |
-| `pytest.ini` | 配置 `asyncio_mode = auto`、`testpaths = test/rbac` |
+| `pytest.ini` | 配置 `asyncio_mode = auto`、`testpaths = test`（限定仓库内测试目录，避免收集工作区中未跟踪的第三方目录） |
 | `test/rbac/__init__.py` | 新增 |
-| `test/rbac/conftest.py` | 新增：内存库、种子、客户端、令牌夹具 |
+| `test/rbac/conftest.py` | 新增：内存库、种子、客户端、令牌夹具；v1.1 增加 `api_with_db` 夹具供权限变更用例使用 |
 | `test/rbac/test_unauthorized.py` | 新增：401 语义 |
 | `test/rbac/test_authorization.py` | 新增：403/放行/401 优先级 |
 | `test/rbac/test_auth_me.py` | 新增：`/auth/me` |
 | `test/rbac/test_wildcard_superuser.py` | 新增：超管与通配 |
+| `test/rbac/test_rbac_service.py` | v1.1 新增：`RBACService` 纯规则 15 例 |
+| `test/rbac/test_rbac_repository.py` | v1.1 新增：联表查询与权限回收 5 例 |
+| `test/rbac/test_rbac_api.py` | v1.1 新增：`/rbac/check` 与端到端权限回收 16 例 |
+| `test/rbac/test_rbac_route_audit.py` | v1.1 新增：受保护路由授权声明巡检 15 例 |
 | `.claude/agents/rbac-implement-agent.md` | 新增：主智能体定义 |
 | `.claude/agents/rbac-coding-agent.md` | 新增：编码子智能体定义 |
 | `.claude/agents/rbac-test-agent.md` | 新增：测试子智能体定义 |
@@ -111,17 +118,24 @@ api.py（路由 + Depends 权限依赖）
 
 ### 3.2 授权依赖
 
-`require_permission(code)` 在构造时计算一次 `wildcard = "<module>:*"`，返回内部依赖 `permission_checker`：
+`require_permission(code)` 本身只做依赖包装，判定交给 `RBACService.ensure`（实现位于 `src/modules/rbac/service.py`）：
 
 ```python
+# core/deps.py
+async def permission_checker(user: User = Depends(get_current_user)) -> User:
+    return RBACService.ensure(user, code)
+
+# modules/rbac/service.py
 if user.is_superuser:
-    return user
+    return "superuser"
 
-codes = get_user_permission_codes(user)
-if code in codes or wildcard in codes:
-    return user
-
-raise ForbiddenException(f"无权限：{code}")
+required = PermissionCode.parse(code)
+codes = RBACService.effective_codes(user)
+if required.raw in codes:
+    return "exact"
+if required.wildcard in codes:
+    return "wildcard"
+return None  # ensure 据此抛 ForbiddenException
 ```
 
 - 超管豁免先于权限码匹配；
@@ -148,7 +162,7 @@ raise ForbiddenException(f"无权限：{code}")
 `AuthService.get_me`：
 
 1. 将 `user.roles` 转为 `RoleBrief` 列表；
-2. 用 `get_user_permission_codes(user)` 求并集；
+2. 用 `RBACService.effective_codes(user)` 求并集；
 3. `sorted(...)` 后返回；
 4. 无角色用户返回 `roles=[]`、`permissions=[]`，超管身份由 `is_superuser` 表达。
 
@@ -315,7 +329,7 @@ flowchart TD
 ### 8.3 实际结果
 
 - 编码子智能体完成核心依赖、认证接口、46 码种子、同步脚本与 9 个业务模块路由挂载；
-- 测试子智能体完成 `test/rbac/` 下 1 个 `conftest.py` 与 5 个测试文件、119 个用例，全部通过；
+- 测试子智能体完成 `test/rbac/` 下 1 个 `conftest.py` 与 9 个测试文件、173 个用例（v1.1 新增 54 例 + 既有回归 119 例），全部通过；
 - 文档子智能体完成本目录 6 篇文档；
 - 测试报告：[unit-test-report.md](unit-test-report.md)。
 
@@ -351,10 +365,10 @@ cd D:/zip解压
 文档自检记录：
 
 - 46 个权限码与 `init_data.PERM_DEFS`、各 `api.py` 中 `require_permission(...)` 声明逐一比对，无缺漏、无多余；
-- 9 个业务模块 73 个路由 + auth 模块 2 个路由 = 75 个路由（不含 captcha），“方法 + 路径 + 权限码”与文档映射一致；
-- 3 个无权限码路由（`POST /auth/login`、`GET /auth/me`、`GET /users/me`）符合公开/仅登录约定；
+- 9 个业务模块 73 个路由 + auth 模块 2 个路由 = 75 个路由（不含 captcha 与本次新增的 `POST /rbac/check`），“方法 + 路径 + 权限码”与文档映射一致；
+- 4 个无权限码路由（`POST /auth/login`、`GET /auth/me`、`GET /users/me`、`POST /rbac/check`）符合公开/仅登录约定；`GET /health`、`GET/POST /captcha` 为公开接口；
 - 401/403 消息、登录业务码、`/auth/me` 字段与代码一致；
-- 复跑 `pytest test/rbac`：119 passed。
+- 复跑 `pytest test/rbac`：173 passed（其中 `test_rbac_route_audit.py` 用静态断言保证白名单外的路由必须声明权限码，且 46 个权限码全部被接口使用）。
 
 ---
 
@@ -365,9 +379,13 @@ cd D:/zip解压
 | 授权设计 | [01-authorization-design.md](01-authorization-design.md) |
 | 权限码/接口/菜单映射 | [02-permission-map.md](02-permission-map.md) |
 | 接口参考 | [03-api-reference.md](03-api-reference.md) |
-| 测试摘要 | [04-test-summary.md](04-test-summary.md) |
-| 完整测试报告 | [unit-test-report.md](unit-test-report.md) |
-| 认证/授权依赖 | `src/core/deps.py` |
+| 测试摘要（历史） | [04-test-summary.md](04-test-summary.md) |
+| 测试用例（最新） | [docs/test/backend/test-cases.md](../../test/backend/test-cases.md) |
+| 测试报告（最新） | [docs/test/backend/test-report.md](../../test/backend/test-report.md) |
+| 独立模块开发手册 | [06-rbac-package.md](06-rbac-package.md) |
+| 认证依赖 | `src/core/deps.py` |
+| 授权判定 | `src/modules/rbac/service.py`、`src/modules/rbac/repository.py` |
+| 授权接口 | `src/modules/rbac/api.py` |
 | 异常体系 | `src/core/exceptions.py` |
 | 当前用户接口 | `src/modules/auth/api.py`、`src/modules/auth/service.py`、`src/modules/auth/schema.py` |
 | 权限种子 | `init_data.py` |

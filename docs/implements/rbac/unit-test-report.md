@@ -1,5 +1,6 @@
 # RBAC 授权功能单元测试报告
 
+> 历史快照（2026-12-21）：本文记录首次交付时的 119 例口径。最新用例与结果见 [docs/test/backend/test-cases.md](../../test/backend/test-cases.md) 与 [test-report.md](../../test/backend/test-report.md)。
 > 模块：RBAC 授权（认证 401 / 鉴权 403 / 超管豁免 / 模块通配 / `/auth/me`）
 > 测试目录：`test/rbac/`
 > 报告生成时间：2026-12-21

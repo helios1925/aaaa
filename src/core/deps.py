@@ -1,4 +1,9 @@
-"""FastAPI 通用依赖：认证（登录态）与授权（权限码）校验。"""
+"""FastAPI 通用依赖。
+
+认证（登录态）在本模块完成；授权判定已迁入
+:mod:`src.modules.rbac.service`，本模块的 ``require_permission`` 只是
+FastAPI 依赖形式的薄适配层。
+"""
 
 from collections.abc import Awaitable, Callable
 
@@ -7,18 +12,16 @@ from fastapi.params import Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.core.exceptions import UnauthorizedException
 from src.infra.database import get_db
-from src.core.exceptions import ForbiddenException, UnauthorizedException
-from src.utils.jwt_utils import oauth2_scheme, verify_jwt  # noqa: F401  保留 oauth2_scheme 导出以兼容旧引用
+from src.modules.rbac.model import PermissionCode
+from src.modules.rbac.service import RBACService
 from src.modules.user.model import User
+from src.utils.jwt_utils import oauth2_scheme, verify_jwt  # noqa: F401  保留 oauth2_scheme 导出以兼容旧引用
 
 # auto_error=False：凭证缺失时交由依赖自身抛出统一的 401 业务异常，
 # 避免 FastAPI 返回 {"detail": "Not authenticated"} 的默认结构。
 bearer_scheme = HTTPBearer(auto_error=False, description="Bearer access token")
-
-# 权限码分隔符，例如 user:create 的模块为 user
-PERMISSION_CODE_SEPARATOR = ":"
-WILDCARD_ACTION = "*"
 
 
 async def get_current_user(
@@ -55,40 +58,24 @@ async def get_current_user(
     return user
 
 
-def get_user_permission_codes(user: User) -> set[str]:
-    """汇总用户的全部权限码。
-
-    ``User.roles`` 与 ``Role.permissions`` 均为 ``lazy="selectin"``，
-    因此这里只做内存并集，不会触发额外查询。
-
-    Args:
-        user: 已加载角色与权限的用户实体。
-
-    Returns:
-        用户所有角色权限码的并集；无任何角色时为空集合。
-    """
-    return {perm.code for role in user.roles for perm in role.permissions}
-
-
-def _module_wildcard(code: str) -> str:
-    """由权限码推导模块级通配码，例如 ``user:create`` -> ``user:*``。"""
-    module = code.split(PERMISSION_CODE_SEPARATOR, 1)[0]
-    return f"{module}{PERMISSION_CODE_SEPARATOR}{WILDCARD_ACTION}"
-
-
 def require_permission(code: str) -> Callable[..., Awaitable[User]]:
     """构造一个校验指定权限码的 FastAPI 依赖。
 
-    校验顺序：登录态（由 ``get_current_user`` 完成）→ 超级管理员豁免 →
-    精确权限码匹配 → ``<模块>:*`` 通配匹配。
+    判定逻辑（超管豁免、精确码、``<模块>:*`` 通配码、默认拒绝）由
+    :meth:`src.modules.rbac.service.RBACService.ensure` 统一实现，
+    本函数只负责把它包装成依赖。
 
     Args:
         code: 接口所需权限码，格式为 ``<模块>:<动作>``，如 ``user:create``。
 
     Returns:
         依赖函数：校验通过时返回当前登录用户，否则抛出 ``ForbiddenException``。
+
+    Raises:
+        ValueError: 权限码格式非法时在路由注册阶段即抛出，避免运行期才暴露配置缺陷。
     """
-    wildcard = _module_wildcard(code)
+    # 在构造期解析一次：非法权限码（如缺少冒号）会让应用启动失败，而不是请求时 500。
+    PermissionCode.parse(code)
 
     async def permission_checker(
         user: User = Depends(get_current_user),
@@ -104,14 +91,10 @@ def require_permission(code: str) -> Callable[..., Awaitable[User]]:
         Raises:
             ForbiddenException: 用户既非超管，也不具备精确或通配权限码。
         """
-        if user.is_superuser:
-            return user
+        return RBACService.ensure(user, code)
 
-        codes = get_user_permission_codes(user)
-        if code in codes or wildcard in codes:
-            return user
-
-        raise ForbiddenException(f"无权限：{code}")
+    # 暴露权限码，供路由巡检测试与运维排查读取
+    permission_checker.permission_code = code  # type: ignore[attr-defined]
 
     return permission_checker
 

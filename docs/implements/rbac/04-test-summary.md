@@ -1,5 +1,6 @@
 # 04 测试覆盖与结果摘要
 
+> 历史快照（2026-12-21）：本文记录 RBAC 后端首次交付时的 119 例口径。最新用例与结果见 [docs/test/backend/test-cases.md](../../test/backend/test-cases.md) 与 [test-report.md](../../test/backend/test-report.md)。
 > 文档版本：v1.0（2026-12-21）
 > 完整测试报告：[unit-test-report.md](unit-test-report.md)
 > 测试目录：`test/rbac/`

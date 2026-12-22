@@ -1,8 +1,8 @@
 # 01 授权设计
 
 > 模块：后端 RBAC 授权
-> 文档版本：v1.0（2026-12-21）
-> 适用代码：`src/core/deps.py`、`src/core/exceptions.py`、`src/modules/auth/*`、`src/modules/*/api.py`
+> 文档版本：v1.1（2026-12-22，授权判定迁入 `src/modules/rbac` 独立包）
+> 适用代码：`src/modules/rbac/*`、`src/core/deps.py`、`src/core/exceptions.py`、`src/modules/auth/*`、`src/modules/*/api.py`
 > 需求依据：[PROJECT_SPEC_V3.md](../../prd/PROJECT_SPEC_V3.md) 第 5 节（FR-RBAC-01～04）、第 10 节
 > 数据依据：[DATABASE_DESIGN_REPORT.md](../../design/db/DATABASE_DESIGN_REPORT.md) 第 8、9 节
 
@@ -33,13 +33,13 @@
 ### 2.1 本次已交付
 
 1. 统一认证依赖 `get_current_user`：解析 Bearer access token、查用户、校验账号启用。
-2. 统一授权依赖 `require_permission(code)`：登录态校验、超管豁免、精确权限码匹配、`模块:*` 通配匹配。
+2. 统一授权依赖 `require_permission(code)`：判定由 `src/modules/rbac/service.py` 的 `RBACService.ensure` 完成（超管豁免 → 精确码 → `模块:*` 通配 → 拒绝）；权限码在路由注册期解析，非法码会让应用启动失败。
 3. 认证/授权异常体系：`UnauthorizedException`（HTTP 401）、`ForbiddenException`（HTTP 403）。
-4. `GET /api/v1/auth/me`：返回当前用户、角色与有效权限码。
+4. `GET /api/v1/auth/me` 返回当前用户、角色与有效权限码；`POST /api/v1/rbac/check` 提供仅需登录的权限自检（回库读取最新权限）。
 5. 全部业务路由的权限码挂载：45 个写接口 + 27 个只读接口。
 6. 全新库权限种子（46 码、admin/operator 默认授权）与存量库幂等同步脚本。
 7. 移除 JWT 明文打印等安全清理。
-8. 单元测试 119 个用例，全部通过。
+8. 单元测试 173 个用例（新增 54 + 回归 119），全部通过；路由巡检测试保证白名单外的接口必须声明权限码，且 46 个权限码全部被接口使用。
 
 ### 2.2 明确未包含（与 PRD 的差异）
 
@@ -89,11 +89,10 @@ erDiagram
 effective_permissions(user) = ⋃ permissions(role)  for role in user.roles
 ```
 
-实现位于 `src/core/deps.py`：
+实现位于 `src/modules/rbac/service.py`（`RBACService.effective_codes`）：
 
 ```python
-def get_user_permission_codes(user: User) -> set[str]:
-    return {perm.code for role in user.roles for perm in role.permissions}
+return {permission.code for role in user.roles for permission in role.permissions}
 ```
 
 - `User.roles` 与 `Role.permissions` 均为 `lazy="selectin"`：加载用户时按 `selectin` 预加载角色，加载角色时再按 `selectin` 预加载权限（两次批量查询），判定时只做内存并集。
@@ -160,17 +159,19 @@ def get_user_permission_codes(user: User) -> set[str]:
 4. **模块通配**：用户有效权限集合包含 `<module>:*`，放行。
 5. **默认拒绝**：以上都不满足，抛 `ForbiddenException("无权限：<code>")` → HTTP 403。
 
-关键实现（`src/core/deps.py`）：
+关键实现（`src/modules/rbac/service.py`，`core.deps.require_permission` 仅做依赖包装）：
 
 ```python
 if user.is_superuser:
-    return user
+    return "superuser"
 
-codes = get_user_permission_codes(user)
-if code in codes or wildcard in codes:
-    return user
-
-raise ForbiddenException(f"无权限：{code}")
+required = PermissionCode.parse(code)
+codes = RBACService.effective_codes(user)
+if required.raw in codes:
+    return "exact"
+if required.wildcard in codes:
+    return "wildcard"
+return None  # 调用方据此抛 ForbiddenException
 ```
 
 ### 5.2 规则矩阵
@@ -250,10 +251,10 @@ sequenceDiagram
 
 ### 6.2 仅需登录接口
 
-`GET /api/v1/auth/me`、`GET /api/v1/users/me` 只依赖 `get_current_user`，不校验权限码：
+`GET /api/v1/auth/me`、`GET /api/v1/users/me`、`POST /api/v1/rbac/check` 只依赖 `get_current_user`，不校验权限码：
 
 - 未登录 / token 失效 / 用户不存在 / 账号禁用 → HTTP 401；
-- 登录有效 → HTTP 200，返回用户信息（`/auth/me` 额外返回角色与权限集合）。
+- 登录有效 → HTTP 200，返回用户信息（`/auth/me` 额外返回角色与权限集合；`/rbac/check` 返回指定权限码的判定结果）。
 
 ### 6.3 公开接口
 
@@ -382,12 +383,15 @@ current_user: User = Depends(get_current_user)
 | 能力 | 文件 | 关键符号 |
 | --- | --- | --- |
 | 认证依赖 | `src/core/deps.py` | `get_current_user`、`bearer_scheme` |
-| 权限并集 | `src/core/deps.py` | `get_user_permission_codes` |
-| 通配推导 | `src/core/deps.py` | `_module_wildcard` |
-| 授权依赖 | `src/core/deps.py` | `require_permission` |
+| 权限并集 | `src/modules/rbac/service.py` | `RBACService.effective_codes` |
+| 通配推导 | `src/modules/rbac/model.py` | `PermissionCode.wildcard` |
+| 授权依赖 | `src/core/deps.py` → `src/modules/rbac/service.py` | `require_permission` → `RBACService.ensure` |
+| 权限码解析 | `src/modules/rbac/model.py` | `PermissionCode.parse` |
+| 权限回库查询 | `src/modules/rbac/repository.py` | `RBACRepository.get_permission_codes` |
+| 权限自检接口 | `src/modules/rbac/api.py` | `POST /rbac/check` |
 | 401/403 异常 | `src/core/exceptions.py` | `UnauthorizedException`、`ForbiddenException`、`register_exception_handlers` |
 | 当前用户接口 | `src/modules/auth/api.py` | `GET /auth/me` |
 | 当前用户组装 | `src/modules/auth/service.py` | `AuthService.get_me` |
 | 权限种子 | `init_data.py` | `PERM_DEFS`、`OPERATOR_READONLY_PERMS` |
 | 存量同步 | `scripts/sync_rbac_permissions.py` | `_sync_permissions`、`_sync_role_permissions` |
-| 测试 | `test/rbac/` | 见 [04-test-summary.md](04-test-summary.md) |
+| 测试 | `test/rbac/` | 用例见 [test-cases.md](../../test/backend/test-cases.md)，结果见 [test-report.md](../../test/backend/test-report.md) |

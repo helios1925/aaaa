@@ -22,7 +22,7 @@ async def test_superuser_bypasses_permission_checks(api, method, path, kwargs):
 
     resp = await client.request(method, path, headers=ctx.headers("norole"), **kwargs)
 
-    assert resp.status_code not in (401, 403), (
+    assert resp.status_code == 200, (
         f"{method} {path} 超管应豁免，实际 {resp.status_code}: {resp.text}"
     )
 
@@ -42,7 +42,7 @@ async def test_module_wildcard_grants_agent_access(api, method, path, kwargs):
 
     resp = await client.request(method, path, headers=ctx.headers("wild"), **kwargs)
 
-    assert resp.status_code not in (401, 403), (
+    assert resp.status_code == 200, (
         f"{method} {path} 通配权限应放行，实际 {resp.status_code}: {resp.text}"
     )
 
@@ -82,4 +82,4 @@ async def test_superuser_without_role_still_has_no_permission_codes(api):
     assert data["is_superuser"] is True
 
     allowed = await client.get("/api/v1/agents/1", headers=ctx.headers("norole"))
-    assert allowed.status_code not in (401, 403)
+    assert allowed.status_code == 200

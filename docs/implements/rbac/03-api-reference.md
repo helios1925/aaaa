@@ -1,6 +1,6 @@
 # 03 接口参考
 
-> 文档版本：v1.0（2026-12-21）
+> 文档版本：v1.1（2026-12-22，新增 `POST /rbac/check`）
 > 适用接口：本次授权功能新增/受影响的认证与业务接口
 > 统一前缀：`/api/v1`（健康检查 `GET /health` 除外）
 > 统一响应：`{"code": 200, "message": "success", "data": ...}`
@@ -314,18 +314,35 @@ async def get_me(
     ...
 ```
 
-### 6.3 直接调用辅助函数（非路由场景）
+### 6.3 直接调用领域服务（非路由场景）
 
-如需要在 Service/工具代码中判断权限：
+如需要在 Service/工具代码中判断权限，直接调用 `RBACService`：
 
 ```python
-from src.core.deps import get_user_permission_codes
+from src.modules.rbac.service import RBACService
 
-codes = get_user_permission_codes(user)
-has_create = "agent:create" in codes or "agent:*" in codes
+# 需要超管豁免 + 精确码 + 通配的完整语义
+allowed = RBACService.can(user, "agent:create") is not None
+
+# 只要有效权限码（不做超管豁免）
+codes = RBACService.effective_codes(user)
 ```
 
-注意：超管豁免不包含在该辅助函数中；如需与接口一致，应先判断 `user.is_superuser`。
+`RBACService.can` 已包含超管豁免，与接口判定保持一致；不要在其他地方自行比较权限码字符串。
+
+### 6.4 权限自检接口
+
+```text
+POST /api/v1/rbac/check
+权限要求：仅需登录
+请求：{"code": "agent:create"}
+（`code` 也可以是 `agent:*`，用于查询是否持有该模块的通配权限）
+响应：{"code": 200, "message": "success",
+       "data": {"code": "agent:create", "allowed": false,
+                "is_superuser": false, "matched_by": null}}
+```
+
+该接口会回库读取用户最新权限码（不依赖会话缓存），适合调试与前端按需校验；业务接口内部仍使用 `require_permission`，不额外发起该请求。
 
 ---
 
@@ -359,6 +376,7 @@ has_create = "agent:create" in codes or "agent:*" in codes
 | 方法 | 路径 | 鉴权 |
 | --- | --- | --- |
 | GET | `/api/v1/auth/me` | 仅需登录 |
+| POST | `/api/v1/rbac/check` | 仅需登录（回库校验当前用户自身权限码） |
 
 ### 8.2 行为变化（挂载权限码）
 

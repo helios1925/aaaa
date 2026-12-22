@@ -194,7 +194,7 @@ V1 是项目早期的技术全貌说明书，部分内容已落后于代码；V2
 | `POST /api/v1/auth/login` | 登录 |
 | `POST /api/v1/auth/refresh` | 刷新令牌 |
 
-仅需登录、无需权限码：`GET /api/v1/auth/me`、`GET /api/v1/users/me`、（前端）`/profile`、`/settings` 页面。
+仅需登录、无需权限码：`GET /api/v1/auth/me`、`GET /api/v1/users/me`、`POST /api/v1/rbac/check`（权限自检，仅查询当前登录用户自身权限）、（前端）`/profile`、`/settings` 页面。
 
 ### 5.2 权限码目录与接口映射
 
